@@ -1,0 +1,24 @@
+# Render.com blueprint – connect your GitHub repo in Render ("New > Blueprint") and it deploys this.
+# Keep it to ONE instance: game state is held in memory.
+services:
+  - type: web
+    name: byionaire
+    runtime: node
+    plan: free            # change to "starter" to avoid the free tier going to sleep
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST_PASSWORD
+        sync: false       # Render asks you to type this in when you create the service
+      - key: ANSWER_SECONDS
+        value: "20"
+      - key: READ_SECONDS
+        value: "4"
+      - key: ROUND_SECONDS
+        value: "5"
+      - key: SHUFFLE_QUESTIONS
+        value: "false"

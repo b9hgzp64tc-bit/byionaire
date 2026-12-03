@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Who Wants To Be A BYIONAIRE – Host</title>
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="host">
+  <div id="app">
+    <main id="screen" class="screen"></main>
+    <footer id="controls" class="controls hidden">
+      <span class="pinmini">PIN <b id="pinMini"></b></span>
+      <button id="muteBtn" class="btn ghost small" type="button" title="Sound on/off (M)">Sound on</button>
+      <button id="fsBtn" class="btn ghost small" type="button" title="Full screen (F)">Full screen</button>
+      <button id="endBtn" class="btn ghost small" type="button">End game</button>
+      <button id="nextBtn" class="btn" type="button">Next</button>
+    </footer>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared.js"></script>
+  <script src="/host.js"></script>
+</body>
+</html>

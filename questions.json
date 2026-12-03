@@ -1,0 +1,36 @@
+[
+  { "round": "Christmas Warm-Up", "category": "Christmas Films", "question": "In Home Alone, which city are the McCallisters flying to when they leave Kevin behind?", "answers": ["London", "Paris", "Rome", "New York"], "correct": 1 },
+  { "round": "Christmas Warm-Up", "category": "Christmas Traditions", "question": "What colour are the berries of European mistletoe?", "answers": ["Red", "White", "Black", "Orange"], "correct": 1 },
+  { "round": "Christmas Warm-Up", "category": "Christmas Traditions", "question": "Prince Albert helped make the Christmas tree popular in Britain. Which country did he bring the tradition from?", "answers": ["Germany", "Norway", "Sweden", "Denmark"], "correct": 0 },
+  { "round": "Christmas Warm-Up", "category": "Christmas Songs", "question": "How many gifts are given in total across The Twelve Days of Christmas?", "answers": ["78", "144", "364", "365"], "correct": 2 },
+  { "round": "Christmas Warm-Up", "category": "Christmas Traditions", "question": "Which of Santa's reindeer shares its name with the Roman god of love?", "answers": ["Comet", "Cupid", "Vixen", "Dasher"], "correct": 1 },
+  { "round": "Christmas Warm-Up", "category": "Christmas Books", "question": "In A Christmas Carol, who is the first ghost to visit Scrooge?", "answers": ["The Ghost of Christmas Past", "Jacob Marley", "Mr Fezziwig", "The Ghost of Christmas Yet to Come"], "correct": 1 },
+
+  { "round": "Around the World", "category": "Geography", "question": "What is the capital city of Australia?", "answers": ["Sydney", "Melbourne", "Canberra", "Perth"], "correct": 2 },
+  { "round": "Around the World", "category": "Geography", "question": "Which is the longest river in South America?", "answers": ["Amazon", "Paraná", "Orinoco", "Magdalena"], "correct": 0 },
+  { "round": "Around the World", "category": "Geography", "question": "How many countries share a land border with Germany?", "answers": ["7", "8", "9", "10"], "correct": 2 },
+  { "round": "Around the World", "category": "Geography", "question": "What is the smallest country in the world by area?", "answers": ["Monaco", "Vatican City", "San Marino", "Liechtenstein"], "correct": 1 },
+  { "round": "Around the World", "category": "History", "question": "In which country is the ancient rock-cut city of Petra?", "answers": ["Egypt", "Jordan", "Lebanon", "Syria"], "correct": 1 },
+  { "round": "Around the World", "category": "Languages", "question": "What is the official language of Brazil?", "answers": ["Spanish", "Portuguese", "French", "Italian"], "correct": 1 },
+
+  { "round": "Film, TV & Music", "category": "Music", "question": "Which band released the album Abbey Road?", "answers": ["The Rolling Stones", "The Beatles", "The Who", "Pink Floyd"], "correct": 1 },
+  { "round": "Film, TV & Music", "category": "Film", "question": "In The Lion King (1994), what is the name of Simba's father?", "answers": ["Scar", "Rafiki", "Mufasa", "Zazu"], "correct": 2 },
+  { "round": "Film, TV & Music", "category": "Music", "question": "How many strings does a standard violin have?", "answers": ["4", "5", "6", "7"], "correct": 0 },
+  { "round": "Film, TV & Music", "category": "Film", "question": "Which film won the very first Academy Award for Best Picture?", "answers": ["Wings", "Sunrise", "The Jazz Singer", "Metropolis"], "correct": 0 },
+  { "round": "Film, TV & Music", "category": "TV", "question": "In Friends, what is the name of Ross's pet monkey?", "answers": ["Marcel", "Bubbles", "Charlie", "George"], "correct": 0 },
+  { "round": "Film, TV & Music", "category": "Music", "question": "Which singer was known as the Queen of Soul?", "answers": ["Whitney Houston", "Aretha Franklin", "Diana Ross", "Tina Turner"], "correct": 1 },
+
+  { "round": "Science & Nature", "category": "Science", "question": "What is the chemical symbol for gold?", "answers": ["Ag", "Au", "Gd", "Go"], "correct": 1 },
+  { "round": "Science & Nature", "category": "Science", "question": "What is the hardest naturally occurring substance?", "answers": ["Diamond", "Quartz", "Titanium", "Granite"], "correct": 0 },
+  { "round": "Science & Nature", "category": "Human Body", "question": "How many bones are in the adult human body?", "answers": ["186", "206", "226", "256"], "correct": 1 },
+  { "round": "Science & Nature", "category": "Nature", "question": "Which gas do plants take in from the air to make food by photosynthesis?", "answers": ["Oxygen", "Nitrogen", "Carbon dioxide", "Hydrogen"], "correct": 2 },
+  { "round": "Science & Nature", "category": "Nature", "question": "What is the largest animal alive today?", "answers": ["African elephant", "Blue whale", "Sperm whale", "Whale shark"], "correct": 1 },
+  { "round": "Science & Nature", "category": "Nature", "question": "How many hearts does an octopus have?", "answers": ["1", "2", "3", "8"], "correct": 2 },
+
+  { "round": "Christmas Finale", "category": "Christmas Songs", "question": "Which Christmas song begins \"Dashing through the snow\"?", "answers": ["Jingle Bells", "Sleigh Ride", "Winter Wonderland", "Let It Snow"], "correct": 0 },
+  { "round": "Christmas Finale", "category": "Christmas Films", "question": "In the film Elf, which city does Buddy travel to in search of his father?", "answers": ["Chicago", "Boston", "New York", "Toronto"], "correct": 2 },
+  { "round": "Christmas Finale", "category": "Christmas Traditions", "question": "Which country has given London the Trafalgar Square Christmas tree every year since 1947?", "answers": ["Norway", "Sweden", "Denmark", "Finland"], "correct": 0 },
+  { "round": "Christmas Finale", "category": "Christmas Books", "question": "In Dr. Seuss's How the Grinch Stole Christmas!, what is the name of the Grinch's dog?", "answers": ["Max", "Rex", "Buddy", "Spot"], "correct": 0 },
+  { "round": "Christmas Finale", "category": "Christmas History", "question": "In which year was the first commercial Christmas card sent in Britain?", "answers": ["1743", "1843", "1903", "1923"], "correct": 1 },
+  { "round": "Christmas Finale", "category": "Christmas Films", "question": "In It's a Wonderful Life, what happens every time a bell rings?", "answers": ["A child makes a wish", "An angel gets his wings", "A star falls from the sky", "Santa leaves the North Pole"], "correct": 1, "time": 25, "double": true }
+]
