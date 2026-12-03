@@ -100,7 +100,7 @@
 
   // ---------- Sfx: sounds made with WebAudio (no audio files) ----------
   const Sfx = {
-    ctx: null, muted: false,
+    ctx: null, muted: false, bed: null,
     unlock() {
       if (!this.ctx) { try { this.ctx = new (w.AudioContext || w.webkitAudioContext)(); } catch (e) { return; } }
       if (this.ctx.state === 'suspended') this.ctx.resume();
@@ -115,6 +115,84 @@
       g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.05);
+    },
+    // ---------- Tension music for the answering phase (original, generated live) ----------
+    // A dark minor drone through a slowly moving filter, a heartbeat-style bass pulse and a soft high
+    // ping every bar. intensify() opens the filter and lifts the volume for the last few seconds.
+    startBed() {
+      const ctx = this.ctx;
+      if (!ctx || this.muted || this.bed) return;
+      const t = ctx.currentTime;
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.55, t + 1.5);
+      out.connect(ctx.destination);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(420, t); lp.Q.value = 5;
+      lp.connect(out);
+      const nodes = [];
+      // Drone: A minor voicing (A2, C3, E3) with slight detune for width
+      [[110, -7], [110, 7], [130.81, 4], [164.81, -3]].forEach(([f, d]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; g.gain.value = 0.045;
+        o.connect(g).connect(lp); o.start(t); nodes.push(o);
+      });
+      // Slow filter sweep so the drone breathes
+      const lfo = ctx.createOscillator(), depth = ctx.createGain();
+      lfo.frequency.value = 0.2; depth.gain.value = 160;
+      lfo.connect(depth).connect(lp.frequency); lfo.start(t); nodes.push(lfo);
+      const bed = { out, lp, nodes, n: 0, next: t + 0.3, beat: 60 / 92 };
+      // Look-ahead scheduler for the pulse
+      bed.timer = setInterval(() => {
+        while (bed.next < ctx.currentTime + 0.3) { this.pulse(bed, bed.next); bed.next += bed.beat; bed.n++; }
+      }, 100);
+      this.bed = bed;
+    },
+    pulse(bed, at) {
+      const ctx = this.ctx, step = bed.n % 8;
+      // Heartbeat: a strong beat then a softer one, with the bass dropping a step on the second half of each phrase
+      const base = step < 4 ? 55 : 49;
+      const thump = (when, vol) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(base * 2, when); o.frequency.exponentialRampToValueAtTime(base, when + 0.12);
+        g.gain.setValueAtTime(0.0001, when); g.gain.exponentialRampToValueAtTime(vol, when + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.35);
+        o.connect(g).connect(bed.out); o.start(when); o.stop(when + 0.4);
+      };
+      thump(at, 0.5);
+      thump(at + bed.beat * 0.28, 0.22);
+      // Soft high ping at the start of each bar
+      if (step % 4 === 0) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = step === 0 ? 880 : 784;
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.05, at + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.8);
+        o.connect(g).connect(bed.out); o.start(at); o.stop(at + 0.85);
+      }
+    },
+    intensify() {
+      const b = this.bed; if (!b || b.hot) return;
+      b.hot = true;
+      const t = this.ctx.currentTime;
+      b.lp.frequency.cancelScheduledValues(t);
+      b.lp.frequency.setValueAtTime(b.lp.frequency.value, t);
+      b.lp.frequency.linearRampToValueAtTime(1600, t + 4);
+      b.out.gain.cancelScheduledValues(t);
+      b.out.gain.setValueAtTime(b.out.gain.value, t);
+      b.out.gain.linearRampToValueAtTime(0.75, t + 4);
+      b.beat = 60 / 120; // heartbeat speeds up
+    },
+    stopBed() {
+      const b = this.bed; if (!b) return;
+      this.bed = null;
+      clearInterval(b.timer);
+      const t = this.ctx.currentTime;
+      b.out.gain.cancelScheduledValues(t);
+      b.out.gain.setValueAtTime(Math.max(0.0001, b.out.gain.value), t);
+      b.out.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+      b.nodes.forEach(o => { try { o.stop(t + 0.4); } catch (e) { /* already stopped */ } });
+      setTimeout(() => { try { b.out.disconnect(); } catch (e) { /* ignore */ } }, 600);
     },
     play(name) {
       if (!this.ctx || this.muted) return;

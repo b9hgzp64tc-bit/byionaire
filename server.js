@@ -13,7 +13,7 @@ const QRCode = require('qrcode');
 
 // ---------- Config ----------
 // Optional settings.json next to server.js (handy when running from a laptop). Real environment variables win.
-const SETTINGS_KEYS = ['PORT', 'HOST_PASSWORD', 'ANSWER_SECONDS', 'READ_SECONDS', 'ROUND_SECONDS', 'SHUFFLE_QUESTIONS', 'SHUFFLE_ANSWERS',
+const SETTINGS_KEYS = ['PORT', 'HOST_PASSWORD', 'ANSWER_SECONDS', 'READ_SECONDS', 'ROUND_SECONDS', 'SHUFFLE_QUESTIONS', 'SHUFFLE_ANSWERS', 'AUTO_ADVANCE', 'REVEAL_SECONDS', 'BOARD_SECONDS',
   'PUBLIC_URL', 'MAX_PLAYERS', 'WIFI_NAME', 'WIFI_PASSWORD'];
 (function loadSettings() {
   const file = path.join(__dirname, 'settings.json');
@@ -35,6 +35,11 @@ const ROUND_SECONDS = numEnv('ROUND_SECONDS', 5);
 const onUnlessOff = name => !/^(0|false|no|off)$/i.test(process.env[name] || '');
 const SHUFFLE_QUESTIONS = onUnlessOff('SHUFFLE_QUESTIONS');
 const SHUFFLE_ANSWERS = onUnlessOff('SHUFFLE_ANSWERS');
+// Auto mode: after a reveal, show the answer for REVEAL_SECONDS, then the leaderboard for BOARD_SECONDS, then carry on.
+// This is the starting setting for new games; the host can switch it on/off at any time.
+const AUTO_ADVANCE = onUnlessOff('AUTO_ADVANCE');
+const REVEAL_SECONDS = numEnv('REVEAL_SECONDS', 7);
+const BOARD_SECONDS = numEnv('BOARD_SECONDS', 8);
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 300;
 const WIFI_NAME = process.env.WIFI_NAME || '';
@@ -192,6 +197,12 @@ function ranked(g) {
 }
 
 function clearTimer(g) { if (g.timer) { clearTimeout(g.timer); g.timer = null; } }
+// How long the current phase lasts when auto mode is on (0 = wait for the host)
+function autoMs(g, state) {
+  if (!g.auto) return 0;
+  return state === 'reveal' ? REVEAL_SECONDS * 1000 : state === 'leaderboard' ? BOARD_SECONDS * 1000 : 0;
+}
+
 function setPhase(g, state, ms, next) {
   clearTimer(g);
   if (g.allAnsweredTimer) { clearTimeout(g.allAnsweredTimer); g.allAnsweredTimer = null; }
@@ -259,7 +270,7 @@ function reveal(g) {
   }
   g.distribution = dist;
   ranked(g);
-  setPhase(g, 'reveal', 0);
+  setPhase(g, 'reveal', autoMs(g, 'reveal'), () => next(g));
   broadcast(g);
 }
 
@@ -277,7 +288,7 @@ function next(g) {
     case 'round': startReading(g); break;
     case 'reading': startAnswering(g); break;
     case 'answering': reveal(g); break;
-    case 'reveal': setPhase(g, 'leaderboard', 0); broadcast(g); break;
+    case 'reveal': setPhase(g, 'leaderboard', autoMs(g, 'leaderboard'), () => next(g)); broadcast(g); break;
     case 'leaderboard':
       if (g.qIndex + 1 < g.questions.length) startQuestion(g, g.qIndex + 1); else finish(g);
       break;
@@ -320,6 +331,7 @@ function hostView(g) {
     joinHost: g.baseUrl.replace(/^https?:\/\//, ''),
     wifi: WIFI_NAME ? { name: WIFI_NAME, password: WIFI_PASSWORD } : null,
     state: g.state,
+    auto: !!g.auto,
     qIndex: g.qIndex,
     total: g.questions.length,
     round: roundInfo(q),
@@ -445,7 +457,7 @@ io.on('connection', (socket) => {
       baseUrl: baseUrlFrom(socket.handshake.headers),
       players: new Map(), joinCounter: 0,
       questions: buildQuestionList(),
-      state: 'lobby', qIndex: -1, answers: new Map(), hidden: new Map(), audience: new Map(),
+      state: 'lobby', qIndex: -1, auto: AUTO_ADVANCE, answers: new Map(), hidden: new Map(), audience: new Map(),
       timer: null, allAnsweredTimer: null, phaseEndsAt: 0, phaseMs: 0, lastActivity: Date.now()
     };
     games.set(g.pin, g);
@@ -469,6 +481,20 @@ io.on('connection', (socket) => {
     const g = hostGame();
     if (!g) return reply({ ok: false, error: 'Not the host' });
     reply(next(g));
+  });
+
+  socket.on('host:auto', (on, cb) => {
+    const reply = safeCb(cb);
+    const g = hostGame();
+    if (!g) return reply({ ok: false, error: 'Not the host' });
+    g.auto = !!on;
+    // Restart or cancel the countdown for the screen that is showing now
+    if (g.state === 'reveal' || g.state === 'leaderboard') {
+      if (g.auto) setPhase(g, g.state, autoMs(g, g.state), () => next(g));
+      else setPhase(g, g.state, 0);
+    }
+    reply({ ok: true, auto: g.auto });
+    broadcast(g);
   });
 
   socket.on('host:end', (cb) => {

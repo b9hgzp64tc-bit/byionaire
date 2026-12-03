@@ -13,6 +13,8 @@
   let timerEnd = 0, timerTotal = 1, lastSecond = null;
   let knownPlayers = new Set();
   let lastAnswered = 0;
+  let nextLabel = '';
+  const autoBtn = $('#autoBtn');
 
   Sky.init(1);
 
@@ -91,6 +93,9 @@
     }
     if (screenType === 'lobby') updateLobby(v);
     if (screenType === 'q') updateQuestion(v, prev);
+    // Tension music while the clock runs
+    if (v.state === 'answering') { if (!prev || prev.state !== 'answering' || prev.qIndex !== v.qIndex) { Sfx.stopBed(); Sfx.startBed(); } }
+    else Sfx.stopBed();
   }
 
   function updateNextButton(v) {
@@ -99,7 +104,10 @@
       lobby: 'Start the game', round: 'Skip intro', reading: 'Show answers', answering: 'Stop the clock',
       reveal: 'Leaderboard', leaderboard: last ? 'Final results' : 'Next question', final: 'New game'
     }[v.state];
-    nextBtn.textContent = label + (v.state === 'final' ? '' : '  ▶');
+    nextLabel = label + (v.state === 'final' ? '' : '  ▶');
+    nextBtn.textContent = nextLabel;
+    autoBtn.textContent = v.auto ? 'Auto: on' : 'Auto: off';
+    autoBtn.classList.toggle('on', v.auto);
     nextBtn.disabled = v.state === 'lobby' && v.playerCount === 0;
     $('#endBtn').classList.toggle('hidden', v.state === 'final' || v.state === 'lobby');
   }
@@ -341,6 +349,11 @@
   // ---------- Timer loop ----------
   function tick() {
     requestAnimationFrame(tick);
+    if (view && view.auto && (view.state === 'reveal' || view.state === 'leaderboard') && view.remainingMs) {
+      const s = Math.ceil(Math.max(0, timerEnd - performance.now()) / 1000);
+      const txt = `${nextLabel}  ${s}s`;
+      if (nextBtn.textContent !== txt) nextBtn.textContent = txt;
+    }
     if (!view || view.state !== 'answering') { lastSecond = null; return; }
     const left = Math.max(0, timerEnd - performance.now());
     const bar = $('#timerBar'), num = $('#timerNum'), box = $('#timer');
@@ -350,7 +363,7 @@
     if (sec !== lastSecond) {
       num.textContent = sec;
       box.classList.toggle('low', sec <= 5);
-      if (lastSecond !== null && sec <= 5 && sec > 0) Sfx.play(sec % 2 ? 'tick' : 'tock');
+      if (lastSecond !== null && sec <= 5 && sec > 0) { Sfx.play(sec % 2 ? 'tick' : 'tock'); Sfx.intensify(); }
       lastSecond = sec;
     }
   }
@@ -372,7 +385,16 @@
     if (confirm('End the game now and show the final results?')) socket.emit('host:end', () => {});
   });
   const muteBtn = $('#muteBtn');
-  function toggleMute() { Sfx.muted = !Sfx.muted; muteBtn.textContent = Sfx.muted ? 'Sound off' : 'Sound on'; }
+  function toggleMute() {
+    Sfx.muted = !Sfx.muted;
+    muteBtn.textContent = Sfx.muted ? 'Sound off' : 'Sound on';
+    if (Sfx.muted) Sfx.stopBed(); else if (view && view.state === 'answering') Sfx.startBed();
+  }
+  function toggleAuto() {
+    if (!view) return;
+    socket.emit('host:auto', !view.auto, (res) => { if (res && !res.ok && res.error) toast(res.error); });
+  }
+  autoBtn.addEventListener('click', toggleAuto);
   muteBtn.addEventListener('click', toggleMute);
   function toggleFs() {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -384,6 +406,7 @@
     if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return; // the button handles its own click
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') { e.preventDefault(); if (!nextBtn.disabled) doNext(); }
     else if (e.key === 'm' || e.key === 'M') toggleMute();
+    else if (e.key === 'a' || e.key === 'A') toggleAuto();
     else if (e.key === 'f' || e.key === 'F') toggleFs();
   });
   document.addEventListener('pointerdown', () => Sfx.unlock(), { once: true });

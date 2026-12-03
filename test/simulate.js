@@ -23,7 +23,8 @@ const connect = () => new Promise((res, rej) => {
 
 async function main() {
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), HOST_PASSWORD: PASSWORD, READ_SECONDS: '0.15', ROUND_SECONDS: '0.15', SHUFFLE_QUESTIONS: 'true', SHUFFLE_ANSWERS: 'true' },
+    env: { ...process.env, PORT: String(PORT), HOST_PASSWORD: PASSWORD, READ_SECONDS: '0.15', ROUND_SECONDS: '0.15', SHUFFLE_QUESTIONS: 'true', SHUFFLE_ANSWERS: 'true',
+      AUTO_ADVANCE: 'false', REVEAL_SECONDS: '0.3', BOARD_SECONDS: '0.3' },
     stdio: ['ignore', 'pipe', 'inherit']
   });
   const killServer = () => { try { server.kill(); } catch (e) { /* ignore */ } };
@@ -246,6 +247,39 @@ async function main() {
   check(r.ok, 'host can resume with the saved token');
   r = await emit(hostB, 'host:resume', { pin, hostToken: 'nope' });
   check(!r.ok, 'host resume with a bad token is rejected');
+
+  // ---- Auto mode: a second game moves from reveal → leaderboard → next question by itself ----
+  const hostC = await connect();
+  const cStates = [];
+  hostC.on('host:state', st => cStates.push(st));
+  r = await emit(hostC, 'host:create', { password: PASSWORD });
+  check(r.ok, 'second game created');
+  await sleep(50);
+  check(cStates.length && cStates[cStates.length - 1].auto === false, 'auto mode starts off when AUTO_ADVANCE=false');
+  r = await emit(hostC, 'host:auto', true);
+  check(r.ok && r.auto === true, 'host can switch auto mode on');
+  const solo = await connect();
+  const soloStates = [];
+  solo.on('player:state', st => soloStates.push(st));
+  r = await emit(solo, 'player:join', { pin: r.ok ? cStates[cStates.length - 1].pin : '', name: 'Solo' });
+  check(r.ok, 'player joins the auto game');
+  await emit(hostC, 'host:next'); // start: round intro → reading → answering run by themselves
+  const waitFor = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { if (fn()) return true; await sleep(20); } return false; };
+  check(await waitFor(() => soloStates.some(st => st.state === 'answering' && st.qIndex === 0)), 'auto game reaches the first question');
+  await emit(solo, 'player:answer', 0); // only player answered → reveal
+  check(await waitFor(() => cStates.some(st => st.state === 'reveal' && st.qIndex === 0)), 'auto game reveals Q1');
+  check(await waitFor(() => cStates.some(st => st.state === 'leaderboard' && st.qIndex === 0)), 'auto mode shows the leaderboard without the host');
+  check(await waitFor(() => cStates.some(st => st.qIndex === 1)), 'auto mode moves on to the next question without the host');
+  // Switch auto off during a reveal: it must stay put
+  check(await waitFor(() => soloStates.some(st => st.state === 'answering' && st.qIndex === 1)), 'auto game reaches Q2');
+  await emit(solo, 'player:answer', 0);
+  check(await waitFor(() => cStates.some(st => st.state === 'reveal' && st.qIndex === 1)), 'auto game reveals Q2');
+  r = await emit(hostC, 'host:auto', false);
+  check(r.ok && r.auto === false, 'host can switch auto mode off');
+  await sleep(700);
+  check(cStates[cStates.length - 1].state === 'reveal', 'with auto off, the reveal waits for the host');
+  await emit(hostC, 'host:end');
+  solo.close(); hostC.close();
 
   for (const b of bots) b.s.close();
   host.close(); hostB.close();

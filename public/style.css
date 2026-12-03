@@ -319,6 +319,7 @@ body.host #app { height: 100vh; display: flex; flex-direction: column; }
 .controls .pinmini { color: var(--muted); font-weight: 700; margin-right: auto; }
 .controls .pinmini b { color: var(--gold); letter-spacing: .08em; }
 .controls .btn { font-size: 1em; }
+.controls #autoBtn.on { box-shadow: inset 0 0 0 2px var(--green-2); color: var(--green-2); }
 .host .toast { position: fixed; left: 50%; bottom: 7em; transform: translateX(-50%); background: rgba(217,67,59,.95); padding: .7em 1.4em; border-radius: 12px; font-weight: 700; z-index: 5; }
 
 /* ======================================================================

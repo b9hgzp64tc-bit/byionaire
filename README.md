@@ -91,9 +91,10 @@ GitHub Pages can't run the game, because it only serves static files and the gam
 2. Enter the host password. The lobby then shows the QR code and the PIN.
 3. When everyone has joined, press **Start the game**. You can also press Space, Enter or → for **Next** at any point.
 4. Each round opens with a title screen. Questions appear first, and the answers follow 4 seconds later. The clock stops early once everyone has answered, or you can press **Stop the clock**.
-5. Each player has two lifelines to use once per game, from buttons on their phone: **50:50** removes two wrong answers, and **👥 Ask** (Ask the Audience) shows how everyone else has voted on that question so far. After each reveal, the big screen shows a bar chart of how the room voted.
-6. After each answer is revealed, press Next to show the leaderboard, then Next again for the next question.
-7. **End game** jumps straight to the final results.
+5. **Auto** is on by default: after each reveal the game shows the answer for 7 seconds, then the leaderboard for 8 seconds, then carries on by itself (the Next button counts down). Press **Auto** or the A key to switch it off and click through yourself; Next always skips ahead. Tension music plays on the big screen while the clock runs (**Sound on/off** or M to mute).
+6. Each player has two lifelines to use once per game, from buttons on their phone: **50:50** removes two wrong answers, and **👥 Ask** (Ask the Audience) shows how everyone else has voted on that question so far. After each reveal, the big screen shows a bar chart of how the room voted.
+7. With Auto off, after each answer is revealed, press Next to show the leaderboard, then Next again for the next question.
+8. **End game** jumps straight to the final results.
 
 If a phone or the host laptop refreshes or loses connection, it rejoins the game by itself.
 
@@ -119,6 +120,9 @@ Edit `questions.json`. Each question looks like this:
 | `READ_SECONDS` | 4 | How long the question shows before the answers appear |
 | `ROUND_SECONDS` | 5 | How long the "Round X" title screen shows |
 | `SHUFFLE_QUESTIONS` | on | Shuffle the questions within each round (rounds stay in order, the double question stays last). Set to `false` to turn off |
+| `AUTO_ADVANCE` | on | Start each game in Auto mode (the host can switch it on/off during the game) |
+| `REVEAL_SECONDS` | 7 | Auto mode: how long the answer shows before the leaderboard |
+| `BOARD_SECONDS` | 8 | Auto mode: how long the leaderboard shows before the next question |
 | `SHUFFLE_ANSWERS` | on | Shuffle the A–D positions of each question's answers every game. Set to `false` to turn off |
 | `PUBLIC_URL` | automatic | Set this if the QR code points at the wrong address |
 | `MAX_PLAYERS` | 300 | Maximum number of players |

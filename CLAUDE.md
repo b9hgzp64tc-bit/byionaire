@@ -5,7 +5,7 @@ A live, multiplayer Christmas quiz for a work party. The **host screen** looks l
 ## Stack
 - **Node.js 18+**, **Express** (static files plus the QR route), **Socket.IO 4** (all real-time game traffic), **qrcode** (QR codes generated on the server as PNGs).
 - The frontend is plain HTML, CSS and JS with **no build step and no framework**. Keep it that way.
-- Fonts are bundled in `public/fonts` (Cinzel for display, Montserrat for body; SIL OFL) with `@font-face` in style.css – **no external requests**, so the game runs on an offline network. Don't add CDN links. Sound effects are made with WebAudio, so there are no audio files.
+- Fonts are bundled in `public/fonts` (Cinzel for display, Montserrat for body; SIL OFL) with `@font-face` in style.css – **no external requests**, so the game runs on an offline network. Don't add CDN links. Sound effects and the host's tension music (`Sfx.startBed/intensify/stopBed`, an original piece – never add the real Millionaire music) are made with WebAudio, so there are no audio files.
 - **All state is held in memory** (`games` Map in `server.js`). There is no database. Restarting the server wipes any game in progress.
 
 ## Commands
@@ -39,6 +39,7 @@ README.md            setup, MacBook Wi-Fi setup, GitHub + Render deploy steps, r
 
 - `reading`: the question is shown and the answers are hidden for `READ_SECONDS`, after which it moves on by itself.
 - `answering`: the clock runs for the question's `time`. The reveal happens when the timer ends, when every **connected** player has answered (after a 600ms pause), or when the host presses next ("Stop the clock").
+- **Auto mode** (`g.auto`, starts from `AUTO_ADVANCE`): `reveal` and `leaderboard` get timers (`REVEAL_SECONDS`, `BOARD_SECONDS`) that call `next(g)`, so the host doesn't have to click. Starting the game from the lobby is always manual. Turning auto off cancels the current countdown.
 - `reveal`: **scores are only applied at this point**, so nothing on a phone gives the answer away early. Don't move score updates into `player:answer`.
 - `host:next` moves the game on: lobby→question, round→reading, reading→answering, answering→reveal, reveal→leaderboard, leaderboard→next question, or →final after the last question.
 - Each transition calls `broadcast(g)`. That sends `hostView` to the host and a personal `playerView` to each player. Clients redraw everything from these snapshots, which is also how reconnecting works. **Put new state into the view functions rather than adding one-off events.**
@@ -48,7 +49,7 @@ README.md            setup, MacBook Wi-Fi setup, GitHub + Render deploy steps, r
 |---|---|---|
 | host | `host:create {password}` | checks `HOST_PASSWORD` → `{pin, hostToken}` |
 | host | `host:resume {pin, hostToken}` | the host page saves this in localStorage `byi:host` |
-| host | `host:next`, `host:end`, `host:kick(playerId)` | |
+| host | `host:next`, `host:end`, `host:kick(playerId)`, `host:auto(bool)` | `host:auto` switches auto mode for this game (`auto` in hostView) |
 | player | `player:join {pin, name}` | names are cleaned, max 16 chars, no duplicates regardless of case |
 | player | `player:resume {pin, playerId}` | the phone saves this in localStorage `byi:player` |
 | player | `player:answer(0-3)`, `player:fifty`, `player:audience` | one answer per question; 50:50 and Ask the Audience can each be used once per game |
@@ -77,7 +78,7 @@ Every client→server event takes an ack callback that returns `{ok, error?}`. W
 - When adding questions, **check facts carefully** and keep the mix of roughly half Christmas, half general knowledge. Avoid questions whose answers change over time.
 
 ## Environment variables
-`PORT` (3000), `HOST_PASSWORD` (`byionaire`, **must be changed in production**), `ANSWER_SECONDS` (20), `READ_SECONDS` (4), `ROUND_SECONDS` (5), `SHUFFLE_QUESTIONS` (on), `SHUFFLE_ANSWERS` (on; A–D positions are reshuffled each game and `correct` is remapped – so `correct` in questions.json is only the position in the file), `PUBLIC_URL` (auto from request headers; set it if the QR code shows the wrong host), `MAX_PLAYERS` (300), `WIFI_NAME` / `WIFI_PASSWORD` (optional – when set, the lobby shows a two-step join: Wi-Fi QR at `/qr/wifi.png`, then the game QR). All can also come from `settings.json`; real env vars win.
+`PORT` (3000), `HOST_PASSWORD` (`byionaire`, **must be changed in production**), `ANSWER_SECONDS` (20), `READ_SECONDS` (4), `ROUND_SECONDS` (5), `SHUFFLE_QUESTIONS` (on), `AUTO_ADVANCE` (on), `REVEAL_SECONDS` (7), `BOARD_SECONDS` (8), `SHUFFLE_ANSWERS` (on; A–D positions are reshuffled each game and `correct` is remapped – so `correct` in questions.json is only the position in the file), `PUBLIC_URL` (auto from request headers; set it if the QR code shows the wrong host), `MAX_PLAYERS` (300), `WIFI_NAME` / `WIFI_PASSWORD` (optional – when set, the lobby shows a two-step join: Wi-Fi QR at `/qr/wifi.png`, then the game QR). All can also come from `settings.json`; real env vars win.
 
 ## Conventions & gotchas
 - **Escape all user text** (player names) with `esc()` before it goes into `innerHTML`. Names are also stripped of `<>` and control characters on the server.
