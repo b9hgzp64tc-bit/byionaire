@@ -23,7 +23,7 @@ const connect = () => new Promise((res, rej) => {
 
 async function main() {
   const server = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), HOST_PASSWORD: PASSWORD, READ_SECONDS: '0.15', ROUND_SECONDS: '0.15', SHUFFLE_QUESTIONS: 'true' },
+    env: { ...process.env, PORT: String(PORT), HOST_PASSWORD: PASSWORD, READ_SECONDS: '0.15', ROUND_SECONDS: '0.15', SHUFFLE_QUESTIONS: 'true', SHUFFLE_ANSWERS: 'true' },
     stdio: ['ignore', 'pipe', 'inherit']
   });
   const killServer = () => { try { server.kill(); } catch (e) { /* ignore */ } };
@@ -85,6 +85,7 @@ async function main() {
   let roundIntros = 0, done = false, maxStreakSeen = 0;
   const slowQ = 3, dropBot = bots[5];
   const answeredFor = new Set();
+  const revealedCorrect = [];
 
   const seen = new Set();
   host.on('host:state', async (s) => {
@@ -97,11 +98,18 @@ async function main() {
       check(s.question.correct === null, `host does not get the answer early (Q${s.qIndex + 1})`);
       if (answeredFor.has(s.qIndex)) return;
       answeredFor.add(s.qIndex);
+      // Ask the Audience before anyone has voted: refused, and not used up
+      if (s.qIndex === 0) {
+        const early = await emit(bots[7].s, 'player:audience');
+        check(!early.ok && /Nobody/.test(early.error), 'Ask the Audience is refused before anyone has voted');
+      }
       // every bot answers; on slowQ bot 11 doesn't, and the host stops the clock
       for (const bot of bots) {
         if (bot === dropBot && dropBot.dropped) continue;
         if (s.qIndex === slowQ && bot.i === 11) continue;
-        setTimeout(() => botAnswer(bot, s.qIndex), 20 + Math.random() * 250);
+        // bot 4 waits on Q1 so others have voted before it asks the audience
+        const wait = s.qIndex === 0 && bot.i === 4 ? 450 : 20 + Math.random() * 250;
+        setTimeout(() => botAnswer(bot, s.qIndex), wait);
       }
       if (s.qIndex === slowQ) {
         setTimeout(async () => { const res = await emit(host, 'host:next'); check(res.ok, 'host stops the clock'); }, 700);
@@ -109,6 +117,8 @@ async function main() {
     }
     if (s.state === 'reveal') {
       check(Array.isArray(s.distribution) && s.question.correct !== null, 'reveal includes answer + distribution');
+      check(s.question.correct === shownCorrect(s.question), `revealed answer is the right one after shuffling (Q${s.qIndex + 1})`);
+      revealedCorrect.push(s.question.correct);
       setTimeout(() => emit(host, 'host:next'), 20);
     }
     if (s.state === 'leaderboard') {
@@ -133,7 +143,8 @@ async function main() {
     const st = bot.states[bot.states.length - 1];
     if (!st || st.state !== 'answering' || st.qIndex !== qIndex) return;
     check(st.question.correct === null, 'player does not get the answer early');
-    const correct = QUESTIONS_BY_TEXT.get(st.question.question).correct;
+    const correct = shownCorrect(st.question);
+    check(correct >= 0 && new Set(st.question.answers).size === 4, 'shuffled answers keep all four options');
     // Bot 1 uses 50:50 on its first answer and tries a removed answer
     if (bot.i === 1 && !bot.usedFifty) {
       bot.usedFifty = true;
@@ -143,6 +154,20 @@ async function main() {
       check(!bad.ok, 'cannot pick an answer removed by 50:50');
       const again = await emit(bot.s, 'player:fifty');
       check(!again.ok, '50:50 only once per game');
+    }
+    // Bot 4 asks the audience on Q1 (everyone else has voted by then)
+    if (bot.i === 4 && qIndex === 0) {
+      const a = await emit(bot.s, 'player:audience');
+      check(a.ok && a.votes > 0 && a.counts.length === 4 && a.counts.reduce((x, y) => x + y, 0) === a.votes, 'Ask the Audience returns the vote split');
+      await sleep(30);
+      const st2 = bot.states[bot.states.length - 1];
+      check(st2.audience && st2.audience.votes === a.votes && st2.me.audienceUsed, 'audience votes are in the player view');
+      check(bots[7].states[bots[7].states.length - 1].audience === null, 'other players do not see the audience votes');
+      const again = await emit(bot.s, 'player:audience');
+      check(!again.ok, 'Ask the Audience only once per game');
+    }
+    if (bot.i === 4 && qIndex === 1) {
+      check(st.audience === null && st.me.audienceUsed, 'audience votes clear on the next question');
     }
     // bot 0 always right, bot 2 always wrong, others right ~70%
     let choice = correct;
@@ -154,6 +179,8 @@ async function main() {
     check(!twice.ok, 'second answer is rejected');
   }
   const QUESTIONS_BY_TEXT = new Map(QUESTIONS.map(q => [q.question, q]));
+  // Answers are shuffled per game, so find where the right answer's text ended up
+  const shownCorrect = (shown) => { const q = QUESTIONS_BY_TEXT.get(shown.question); return shown.answers.indexOf(q.answers[q.correct]); };
 
   const start = Date.now();
   r = await emit(host, 'host:next');
@@ -177,6 +204,9 @@ async function main() {
   check(order.length === total, `every question was played (${order.length}/${total})`);
   if (doubleIdx >= 0) check(order[order.length - 1] === QUESTIONS[doubleIdx].question, 'double question stays last after shuffling');
   check(maxStreakSeen >= 3, 'streaks build up');
+  check(new Set(revealedCorrect).size >= 3, `right answers land on different letters (${revealedCorrect.map(i => 'ABCD'[i]).join('')})`);
+  const fileOrder = QUESTIONS.map(q => q.question);
+  check(order.join('|') !== fileOrder.join('|'), 'question order is shuffled');
 
   // Score maths for every bot, using the results the server sent at each reveal
   for (const bot of bots) {
@@ -195,7 +225,7 @@ async function main() {
         if (r.bonus !== Math.min(500, 100 * (streak - 1))) ok = false;
         sum += r.points + r.bonus;
       } else { streak = 0; if (r.points || r.bonus) ok = false; }
-      if (r.correct !== (bot.answers[qi] === q.correct)) ok = false;
+      if (r.correct !== (bot.answers[qi] === shownCorrect(st.question))) ok = false;
     }
     const me = lb.find(p => p.id === bot.id);
     check(ok, `bot ${bot.i}: points and streak bonuses follow the rules`);
@@ -204,6 +234,8 @@ async function main() {
   const b0 = lb.find(p => p.id === bots[0].id), b2 = lb.find(p => p.id === bots[2].id);
   check(b0.score > 0 && b0.correct === total, `always-right bot got every question (${b0.correct}/${total})`);
   check(b2.score === 0, 'always-wrong bot scored 0');
+  const b7 = bots[7].states[bots[7].states.length - 1];
+  check(b7.me.audienceUsed === false, 'a refused Ask the Audience is not used up');
   const last = bots[3].states[bots[3].states.length - 1];
   check(last.state === 'final' && last.podium && last.podium.length === 3, 'players get the final podium');
 

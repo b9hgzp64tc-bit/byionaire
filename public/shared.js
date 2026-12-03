@@ -1,4 +1,4 @@
-/* Shared helpers for host and player pages: esc(), logoHTML(), Sky, Sfx, LETTERS, ordinal(), fmt() */
+/* Shared helpers for host and player pages: esc(), logoHTML(), audienceHTML(), Sky, Sfx, LETTERS, ordinal(), fmt() */
 (function (w) {
   'use strict';
 
@@ -19,6 +19,19 @@
 
   // 12345 -> "12,345"
   function fmt(n) { return Number(n || 0).toLocaleString('en-GB'); }
+
+  // Ask the Audience bar chart. counts = votes for A–D; correct = index to highlight (or null).
+  function audienceHTML(counts, correct) {
+    const total = counts.reduce((a, b) => a + b, 0);
+    const bars = counts.map((n, i) => {
+      const pct = total ? Math.round(100 * n / total) : 0;
+      const cls = correct == null ? '' : i === correct ? 'correct' : 'dim';
+      return `<div class="aud-col ${cls}"><span class="aud-pct">${pct}%</span>
+        <div class="aud-track"><div class="aud-bar" style="height:${pct}%;animation-delay:${i * 0.12}s"></div></div>
+        <span class="aud-l">${LETTERS[i]}</span></div>`;
+    }).join('');
+    return `<div class="aud-chart" role="img" aria-label="Audience votes: ${counts.map((n, i) => `${LETTERS[i]} ${n}`).join(', ')}">${bars}</div>`;
+  }
 
   function logoHTML(size) {
     return `<div class="logo ${size || ''}" aria-label="Who Wants To Be A BYIONAIRE">
@@ -128,5 +141,5 @@
     }
   };
 
-  w.LETTERS = LETTERS; w.esc = esc; w.ordinal = ordinal; w.fmt = fmt; w.logoHTML = logoHTML; w.Sky = Sky; w.Sfx = Sfx;
+  w.LETTERS = LETTERS; w.esc = esc; w.ordinal = ordinal; w.fmt = fmt; w.logoHTML = logoHTML; w.audienceHTML = audienceHTML; w.Sky = Sky; w.Sfx = Sfx;
 })(window);

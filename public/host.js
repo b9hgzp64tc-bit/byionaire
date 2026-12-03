@@ -239,12 +239,13 @@
               <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="44"/><circle class="bar" id="timerBar" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/></svg>
               <div class="num" id="timerNum"></div>
             </div>
+            <div class="aud-host hidden" id="audHost"></div>
             <div class="answered-box"><div class="n"><span id="answeredN">${v.answeredCount}</span><span class="muted" style="font-size:.5em"> / <span id="connN">${v.connectedCount}</span></span></div><div class="t">answered</div></div>
           </div>
           <div class="hexrow q-question pop"><div class="hexline"></div><div class="hexbox"><div class="in">${esc(q.question)}</div></div></div>
           <div class="reading-msg" id="readingMsg">Get ready…</div>
           <div class="q-answers" id="answers">
-            ${[0, 1, 2, 3].map(i => `<div class="hexrow"><div class="hexline"></div><div class="hexbox" data-i="${i}"><div class="in"><span class="l">${LETTERS[i]}:</span><span class="t"></span><span class="dist hidden"></span></div></div></div>`).join('')}
+            ${[0, 1, 2, 3].map(i => `<div class="hexrow"><div class="hexline"></div><div class="hexbox" data-i="${i}"><div class="in"><span class="l">${LETTERS[i]}:</span><span class="t"></span></div></div></div>`).join('')}
           </div>
         </div>
         ${ladderHTML(v)}
@@ -271,16 +272,23 @@
     }
     if (q.correct != null && v.distribution) {
       const firstReveal = !prev || prev.state === 'answering' || prev.qIndex !== v.qIndex;
-      const total = v.distribution.reduce((a, b) => a + b, 0) || 1;
-      const showResult = () => boxes.forEach((b, i) => {
-        b.classList.add('show');
-        b.classList.toggle('correct', i === q.correct);
-        b.classList.toggle('dim', i !== q.correct);
-        if (firstReveal && i === q.correct) b.classList.add('flash');
-        const d = b.querySelector('.dist');
-        d.textContent = `${v.distribution[i]} · ${Math.round(100 * v.distribution[i] / total)}%`;
-        d.classList.remove('hidden');
-      });
+      const votes = v.distribution.reduce((a, b) => a + b, 0);
+      const showResult = () => {
+        boxes.forEach((b, i) => {
+          b.classList.add('show');
+          b.classList.toggle('correct', i === q.correct);
+          b.classList.toggle('dim', i !== q.correct);
+          if (firstReveal && i === q.correct) b.classList.add('flash');
+        });
+        // How the room voted (drawn once per question so the bars don't re-animate on repeat snapshots)
+        const aud = $('#audHost');
+        if (aud && !aud.dataset.q) {
+          aud.dataset.q = String(v.qIndex);
+          aud.innerHTML = `<div class="aud-title">How the room voted</div>${audienceHTML(v.distribution, q.correct)}
+            <div class="aud-votes">${votes} vote${votes === 1 ? '' : 's'}</div>`;
+          aud.classList.remove('hidden');
+        }
+      };
       if (firstReveal && v.state === 'reveal') {
         // Drum roll: pause on the locked-in look, then reveal
         Sfx.play('reveal');

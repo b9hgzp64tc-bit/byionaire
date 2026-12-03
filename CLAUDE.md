@@ -23,7 +23,7 @@ server.js            game engine + HTTP + sockets (single file, ~400 lines)
 questions.json       the 30 questions in 5 rounds (validated at startup – server refuses to boot if invalid)
 public/index.html    player (phone) page        → player.js
 public/host.html     host (big screen) page     → host.js
-public/shared.js     esc(), logoHTML(), Sky (snow/confetti canvas), Sfx (WebAudio sounds), LETTERS, ordinal(), fmt()
+public/shared.js     esc(), logoHTML(), audienceHTML() (vote bar chart), Sky (snow/confetti canvas), Sfx (WebAudio sounds), LETTERS, ordinal(), fmt()
 public/style.css     all styling for both pages (body.host / body.player)
 test/simulate.js     end-to-end bot test
 render.yaml          Render.com blueprint (deploys from the GitHub repo)
@@ -51,10 +51,15 @@ README.md            setup, MacBook Wi-Fi setup, GitHub + Render deploy steps, r
 | host | `host:next`, `host:end`, `host:kick(playerId)` | |
 | player | `player:join {pin, name}` | names are cleaned, max 16 chars, no duplicates regardless of case |
 | player | `player:resume {pin, playerId}` | the phone saves this in localStorage `byi:player` |
-| player | `player:answer(0-3)`, `player:fifty` | one answer per question; 50:50 can be used once per game |
+| player | `player:answer(0-3)`, `player:fifty`, `player:audience` | one answer per question; 50:50 and Ask the Audience can each be used once per game |
 | server | `host:state`, `player:state`, `host:answered {count}`, `player:kicked` | |
 
 Every client→server event takes an ack callback that returns `{ok, error?}`. Wrap callbacks with `safeCb`.
+
+## Lifelines (once per player per game, only while the clock runs and before answering)
+- **50:50** removes two wrong answers on that player's phone only (`g.hidden`).
+- **Ask the Audience** shows that player a bar chart of how everyone else has voted on this question *so far* (`g.audience`, snapshot taken when used; cleared each question). It is refused, and not used up, while nobody has voted yet.
+- Separately, after every reveal the host screen shows "How the room voted" as a bar chart built from `distribution`.
 
 ## Scoring (constants at top of server.js)
 - Correct answer: `1000 − 500 × (ms / limit)`, so an instant answer scores 1000 and one on the buzzer scores 500. Doubled when `double: true`.
@@ -66,19 +71,20 @@ Every client→server event takes an ack callback that returns `{ok, error?}`. W
 ```json
 { "round": "Christmas Warm-Up", "category": "Christmas Films", "question": "…?", "answers": ["A","B","C","D"], "correct": 1, "time": 20, "double": false }
 ```
-- `round` is the round name. Questions in the same round must be next to each other (validated). Shuffling happens **within** a round only.
+- `round` is the round name. Questions in the same round must be next to each other (validated). Shuffling happens **within** a round only, and answers are shuffled per question.
 - There must be exactly 4 answers. `correct` counts from **0** (A=0 … D=3).
 - `time` and `double` are optional. Keep the `double` final question last, because shuffling keeps double questions at the end.
 - When adding questions, **check facts carefully** and keep the mix of roughly half Christmas, half general knowledge. Avoid questions whose answers change over time.
 
 ## Environment variables
-`PORT` (3000), `HOST_PASSWORD` (`byionaire`, **must be changed in production**), `ANSWER_SECONDS` (20), `READ_SECONDS` (4), `ROUND_SECONDS` (5), `SHUFFLE_QUESTIONS` (off), `PUBLIC_URL` (auto from request headers; set it if the QR code shows the wrong host), `MAX_PLAYERS` (300), `WIFI_NAME` / `WIFI_PASSWORD` (optional – when set, the lobby shows a two-step join: Wi-Fi QR at `/qr/wifi.png`, then the game QR). All can also come from `settings.json`; real env vars win.
+`PORT` (3000), `HOST_PASSWORD` (`byionaire`, **must be changed in production**), `ANSWER_SECONDS` (20), `READ_SECONDS` (4), `ROUND_SECONDS` (5), `SHUFFLE_QUESTIONS` (on), `SHUFFLE_ANSWERS` (on; A–D positions are reshuffled each game and `correct` is remapped – so `correct` in questions.json is only the position in the file), `PUBLIC_URL` (auto from request headers; set it if the QR code shows the wrong host), `MAX_PLAYERS` (300), `WIFI_NAME` / `WIFI_PASSWORD` (optional – when set, the lobby shows a two-step join: Wi-Fi QR at `/qr/wifi.png`, then the game QR). All can also come from `settings.json`; real env vars win.
 
 ## Conventions & gotchas
 - **Escape all user text** (player names) with `esc()` before it goes into `innerHTML`. Names are also stripped of `<>` and control characters on the server.
-- Answer boxes are hexagons made by stacking `clip-path: var(--hex)` on `.hexbox > .in`. The outer layer is the silver border and the inner layer is the fill. States are `.selected` (orange, locked in), `.correct` (green, plus `.flash`), `.dim` and `.gone` (removed by 50:50). `.hexline` draws the Millionaire-style horizontal rule behind each box.
+- **Phone look** (body.player): studio-style backdrop (inline SVG `.p-stage` in index.html), purple logo ring (`logoHTML('… purple')`), purple question bar `.p-q`, violet rounded 2×2 answers `.ans` built by `answersHTML()` in player.js (states `.selected` orange, `.correct` green, `.wrong` red, `.dim`, `.gone`). Inspired by the Millionaire layout, but no real logos or set images.
+- **Host** answer boxes are hexagons made by stacking `clip-path: var(--hex)` on `.hexbox > .in`. The outer layer is the silver border and the inner layer is the fill. States are `.selected` (orange, locked in), `.correct` (green, plus `.flash`), `.dim` and `.gone` (removed by 50:50). `.hexline` draws the Millionaire-style horizontal rule behind each box.
 - The host redraws a question screen only when `state:qIndex` changes. Within a question it updates the existing DOM so the CSS animations aren't restarted.
-- The player redraws only when `state:qIndex:answered:hidden` changes.
+- The player redraws only when `state:qIndex:answered:hidden:audience` changes.
 - Countdown timers on both clients run from `remainingMs` in the snapshot plus `performance.now()`. They don't use wall-clock time, so differences between phone clocks don't matter.
 - The server re-sends the same snapshot when players join or rejoin, so clients (and the test bots) must treat snapshots idempotently, keyed on `state:qIndex`.
 - **Primary plan: the MacBook hosts.** It runs the server and shares its own Wi-Fi network (macOS Internet Sharing, subnet usually 192.168.2.x on `bridge100`). If the host page is opened as `localhost`, `baseUrlFrom()` swaps in the LAN address (prefers `bridge*`, then `en*`), so the QR code works for phones.
@@ -87,4 +93,4 @@ Every client→server event takes an ack callback that returns `{ok, error?}`. W
 - Keep copyrighted characters, logos and music out of the theme. The look is *inspired by* the Millionaire format but the branding (BYIONAIRE) is our own.
 
 ## Ideas not built yet
-Ask the Audience as a second lifeline, uploading a team logo, per-question images, exporting results to CSV, and keeping state in Redis so it survives restarts.
+Uploading a team logo, per-question images, exporting results to CSV, and keeping state in Redis so it survives restarts.

@@ -13,7 +13,7 @@ const QRCode = require('qrcode');
 
 // ---------- Config ----------
 // Optional settings.json next to server.js (handy when running from a laptop). Real environment variables win.
-const SETTINGS_KEYS = ['PORT', 'HOST_PASSWORD', 'ANSWER_SECONDS', 'READ_SECONDS', 'ROUND_SECONDS', 'SHUFFLE_QUESTIONS',
+const SETTINGS_KEYS = ['PORT', 'HOST_PASSWORD', 'ANSWER_SECONDS', 'READ_SECONDS', 'ROUND_SECONDS', 'SHUFFLE_QUESTIONS', 'SHUFFLE_ANSWERS',
   'PUBLIC_URL', 'MAX_PLAYERS', 'WIFI_NAME', 'WIFI_PASSWORD'];
 (function loadSettings() {
   const file = path.join(__dirname, 'settings.json');
@@ -31,7 +31,10 @@ const HOST_PASSWORD = process.env.HOST_PASSWORD || 'byionaire';
 const ANSWER_SECONDS = Number(process.env.ANSWER_SECONDS) || 20;
 const READ_SECONDS = numEnv('READ_SECONDS', 4);
 const ROUND_SECONDS = numEnv('ROUND_SECONDS', 5);
-const SHUFFLE_QUESTIONS = /^(1|true|yes|on)$/i.test(process.env.SHUFFLE_QUESTIONS || '');
+// Both on unless set to 0/false/no/off. Answer shuffling matters: in questions.json the right answer is rarely C or D.
+const onUnlessOff = name => !/^(0|false|no|off)$/i.test(process.env[name] || '');
+const SHUFFLE_QUESTIONS = onUnlessOff('SHUFFLE_QUESTIONS');
+const SHUFFLE_ANSWERS = onUnlessOff('SHUFFLE_ANSWERS');
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const MAX_PLAYERS = Number(process.env.MAX_PLAYERS) || 300;
 const WIFI_NAME = process.env.WIFI_NAME || '';
@@ -91,6 +94,7 @@ function shuffle(arr) {
 }
 
 // Build the order for one game. Shuffling happens within each round; double questions stay last.
+// Answers are shuffled per question too, with `correct` remapped to the new position.
 function buildQuestionList() {
   const rounds = [];
   for (const q of QUESTIONS) {
@@ -102,13 +106,18 @@ function buildQuestionList() {
   rounds.forEach((r, ri) => {
     let qs = r.qs;
     if (SHUFFLE_QUESTIONS) qs = shuffle(qs.filter(q => !q.double)).concat(qs.filter(q => q.double));
-    qs.forEach((q, qi) => list.push({
-      ...q,
-      category: q.category || r.name,
-      time: q.time || ANSWER_SECONDS,
-      double: !!q.double,
-      roundName: r.name, roundIndex: ri, roundCount: rounds.length, inRound: qi, roundSize: qs.length
-    }));
+    qs.forEach((q, qi) => {
+      const order = SHUFFLE_ANSWERS ? shuffle([0, 1, 2, 3]) : [0, 1, 2, 3];
+      list.push({
+        ...q,
+        answers: order.map(i => q.answers[i]),
+        correct: order.indexOf(q.correct),
+        category: q.category || r.name,
+        time: q.time || ANSWER_SECONDS,
+        double: !!q.double,
+        roundName: r.name, roundIndex: ri, roundCount: rounds.length, inRound: qi, roundSize: qs.length
+      });
+    });
   });
   return list;
 }
@@ -199,6 +208,7 @@ function startQuestion(g, i) {
   g.qIndex = i;
   g.answers = new Map();
   g.hidden = new Map();
+  g.audience = new Map();
   g.distribution = null;
   for (const p of g.players.values()) p.lastResult = null;
   const q = currentQ(g);
@@ -344,7 +354,7 @@ function playerView(g, p, list = ranked(g)) {
     phaseMs: g.phaseMs,
     playerCount: g.players.size,
     me: {
-      id: p.id, name: p.name, score: p.score, streak: p.streak, fiftyUsed: p.fiftyUsed,
+      id: p.id, name: p.name, score: p.score, streak: p.streak, fiftyUsed: p.fiftyUsed, audienceUsed: p.audienceUsed,
       rank: g.state === 'lobby' ? null : p.rank, correctCount: p.correctCount,
       behind: ahead ? { name: ahead.name, by: ahead.score - p.score } : null
     },
@@ -356,6 +366,7 @@ function playerView(g, p, list = ranked(g)) {
     answered: !!a,
     myChoice: a ? a.choice : null,
     hidden: (g.hidden && g.hidden.get(p.id)) || [],
+    audience: (g.state === 'answering' && g.audience && g.audience.get(p.id)) || null,
     result: revealed && g.state !== 'final' ? p.lastResult : null,
     podium: g.state === 'final' ? leaderboard(g, 3) : null
   };
@@ -434,7 +445,7 @@ io.on('connection', (socket) => {
       baseUrl: baseUrlFrom(socket.handshake.headers),
       players: new Map(), joinCounter: 0,
       questions: buildQuestionList(),
-      state: 'lobby', qIndex: -1, answers: new Map(), hidden: new Map(),
+      state: 'lobby', qIndex: -1, answers: new Map(), hidden: new Map(), audience: new Map(),
       timer: null, allAnsweredTimer: null, phaseEndsAt: 0, phaseMs: 0, lastActivity: Date.now()
     };
     games.set(g.pin, g);
@@ -498,7 +509,7 @@ io.on('connection', (socket) => {
     const lower = name.toLowerCase();
     if (playersOf(g).some(p => p.name.toLowerCase() === lower)) return reply({ ok: false, error: 'That name is taken, try another' });
     const p = {
-      id: token(12), name, score: 0, streak: 0, correctCount: 0, fiftyUsed: false,
+      id: token(12), name, score: 0, streak: 0, correctCount: 0, fiftyUsed: false, audienceUsed: false,
       joinOrder: g.joinCounter++, socketId: socket.id, connected: true, lastResult: null, prevRank: null, rank: null
     };
     g.players.set(p.id, p);
@@ -552,6 +563,25 @@ io.on('connection', (socket) => {
     g.hidden.set(p.id, wrong);
     p.fiftyUsed = true;
     reply({ ok: true, hidden: wrong });
+    sendPlayer(g, p);
+  });
+
+  // Ask the Audience: once per game, shows how everyone else has voted on this question so far.
+  socket.on('player:audience', (cb) => {
+    const reply = safeCb(cb);
+    const [g, p] = playerOf();
+    if (!g) return reply({ ok: false, error: 'Not in a game' });
+    if (g.state !== 'answering') return reply({ ok: false, error: 'Use it while the clock is running' });
+    if (p.audienceUsed) return reply({ ok: false, error: 'Ask the Audience already used' });
+    if (g.answers.has(p.id)) return reply({ ok: false, error: 'Already answered' });
+    const counts = [0, 0, 0, 0];
+    for (const [id, a] of g.answers) if (id !== p.id && g.players.has(id)) counts[a.choice]++;
+    const votes = counts.reduce((a, b) => a + b, 0);
+    // Don't use up the lifeline when there is nothing to show yet
+    if (!votes) return reply({ ok: false, error: 'Nobody has voted yet – try again in a moment' });
+    p.audienceUsed = true;
+    g.audience.set(p.id, { counts, votes });
+    reply({ ok: true, counts, votes });
     sendPlayer(g, p);
   });
 

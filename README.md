@@ -91,8 +91,9 @@ GitHub Pages can't run the game, because it only serves static files and the gam
 2. Enter the host password. The lobby then shows the QR code and the PIN.
 3. When everyone has joined, press **Start the game**. You can also press Space, Enter or → for **Next** at any point.
 4. Each round opens with a title screen. Questions appear first, and the answers follow 4 seconds later. The clock stops early once everyone has answered, or you can press **Stop the clock**.
-5. After each answer is revealed, press Next to show the leaderboard, then Next again for the next question.
-6. **End game** jumps straight to the final results.
+5. Each player has two lifelines to use once per game, from buttons on their phone: **50:50** removes two wrong answers, and **👥 Ask** (Ask the Audience) shows how everyone else has voted on that question so far. After each reveal, the big screen shows a bar chart of how the room voted.
+6. After each answer is revealed, press Next to show the leaderboard, then Next again for the next question.
+7. **End game** jumps straight to the final results.
 
 If a phone or the host laptop refreshes or loses connection, it rejoins the game by itself.
 
@@ -117,7 +118,8 @@ Edit `questions.json`. Each question looks like this:
 | `ANSWER_SECONDS` | 20 | Default time to answer |
 | `READ_SECONDS` | 4 | How long the question shows before the answers appear |
 | `ROUND_SECONDS` | 5 | How long the "Round X" title screen shows |
-| `SHUFFLE_QUESTIONS` | off | Shuffle the questions within each round |
+| `SHUFFLE_QUESTIONS` | on | Shuffle the questions within each round (rounds stay in order, the double question stays last). Set to `false` to turn off |
+| `SHUFFLE_ANSWERS` | on | Shuffle the A–D positions of each question's answers every game. Set to `false` to turn off |
 | `PUBLIC_URL` | automatic | Set this if the QR code points at the wrong address |
 | `MAX_PLAYERS` | 300 | Maximum number of players |
 | `WIFI_NAME` | – | Wi-Fi network shown in the lobby as a QR code (laptop Wi-Fi setup) |

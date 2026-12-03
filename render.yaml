@@ -21,4 +21,6 @@ services:
       - key: ROUND_SECONDS
         value: "5"
       - key: SHUFFLE_QUESTIONS
-        value: "false"
+        value: "true"
+      - key: SHUFFLE_ANSWERS
+        value: "true"

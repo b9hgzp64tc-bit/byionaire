@@ -3,11 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#070d38">
+  <meta name="theme-color" content="#05060f">
   <title>Who Wants To Be A BYIONAIRE</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body class="player">
+  <!-- Studio-style backdrop (drawn here, no image files): lighting rig, side light bars, curved set pieces, stage floor -->
+  <svg class="p-stage" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <radialGradient id="pool" cx="50%" cy="100%" r="70%"><stop offset="0" stop-color="#2a3fb8" stop-opacity=".45"/><stop offset="1" stop-color="#2a3fb8" stop-opacity="0"/></radialGradient>
+      <radialGradient id="halo" cx="50%" cy="22%" r="45%"><stop offset="0" stop-color="#5a3fd0" stop-opacity=".35"/><stop offset="1" stop-color="#5a3fd0" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="400" height="800" fill="url(#halo)"/>
+    <rect width="400" height="800" fill="url(#pool)"/>
+    <!-- lighting rig -->
+    <path d="M30 18 Q200 78 370 18" fill="none" stroke="#3d5bff" stroke-width="3" filter="url(#glow)" opacity=".9"/>
+    <path d="M10 6 Q200 58 390 6" fill="none" stroke="#2a3ccc" stroke-width="1.5" opacity=".6"/>
+    <g fill="#fff" filter="url(#glow)">
+      <circle cx="70" cy="33" r="2.2"/><circle cx="110" cy="42" r="2.2"/><circle cx="150" cy="47" r="2.2"/><circle cx="200" cy="48" r="2.4"/>
+      <circle cx="250" cy="47" r="2.2"/><circle cx="290" cy="42" r="2.2"/><circle cx="330" cy="33" r="2.2"/>
+    </g>
+    <!-- side light bars -->
+    <g stroke="#3d5bff" stroke-width="3" filter="url(#glow)" opacity=".75">
+      <path d="M-10 150 L120 168"/><path d="M410 150 L280 168"/>
+      <path d="M-10 250 L95 252"/><path d="M410 250 L305 252"/>
+    </g>
+    <!-- curved set pieces: blue with an orange inner edge -->
+    <g fill="none" filter="url(#glow)">
+      <path d="M-20 520 Q60 560 70 820" stroke="#2f4cff" stroke-width="10" opacity=".55"/>
+      <path d="M-20 545 Q45 580 52 820" stroke="#ff9a2e" stroke-width="2.5" opacity=".85"/>
+      <path d="M420 520 Q340 560 330 820" stroke="#2f4cff" stroke-width="10" opacity=".55"/>
+      <path d="M420 545 Q355 580 348 820" stroke="#ff9a2e" stroke-width="2.5" opacity=".85"/>
+      <path d="M-20 420 Q30 440 40 470" stroke="#ff9a2e" stroke-width="2" opacity=".6"/>
+      <path d="M420 420 Q370 440 360 470" stroke="#ff9a2e" stroke-width="2" opacity=".6"/>
+    </g>
+    <!-- stage floor -->
+    <g fill="none" stroke="#3d5bff" opacity=".35">
+      <ellipse cx="200" cy="790" rx="230" ry="70" stroke-width="2"/>
+      <ellipse cx="200" cy="790" rx="150" ry="42" stroke-width="1.5"/>
+      <ellipse cx="200" cy="790" rx="70" ry="18" stroke="#ff9a2e" stroke-width="1.5"/>
+    </g>
+  </svg>
   <div id="conn" class="conn hidden">Reconnecting…</div>
   <div id="app"></div>
   <script src="/socket.io/socket.io.js"></script>
